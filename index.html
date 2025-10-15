@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Opiskelijaravintolat</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#2563eb">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary: #2563eb;
+            --primary-dark: #1d4ed8;
+            --secondary: #64748b;
+            --background: #f8fafc;
+            --surface: #ffffff;
+            --text: #0f172a;
+            --text-light: #64748b;
+            --border: #e2e8f0;
+            --success: #10b981;
+            --error: #ef4444;
+            --radius: 12px;
+            --shadow: 0 1px 3px rgba(0,0,0,0.1);
+            --shadow-lg: 0 10px 25px rgba(0,0,0,0.1);
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+            background: var(--background);
+            color: var(--text);
+            line-height: 1.6;
+        }
+
+        .header {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 1rem;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: var(--shadow);
+        }
+
+        .header-content {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        h1 {
+            font-size: 1.5rem;
+            color: var(--primary);
+            font-weight: 700;
+        }
+
+        .user-section {
+            display: flex;
+            gap: 0.75rem;
+            align-items: center;
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 2px solid var(--primary);
+        }
+
+        .btn {
+            padding: 0.5rem 1rem;
+            border: none;
+            border-radius: var(--radius);
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.2s;
+            font-size: 0.9rem;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: var(--primary-dark);
+        }
+
+        .btn-secondary {
+            background: var(--surface);
+            color: var(--text);
+            border: 1px solid var(--border);
+        }
+
+        .btn-secondary:hover {
+            background: var(--background);
+        }
+
+        .btn-small {
+            padding: 0.25rem 0.5rem;
+            font-size: 0.8rem;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 1.5rem;
+        }
+
+        .controls {
+            background: var(--surface);
+            padding: 1.5rem;
+            border-radius: var(--radius);
+            margin-bottom: 1.5rem;
+            box-shadow: var(--shadow);
+        }
+
+        .controls-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        label {
+            font-weight: 500;
+            font-size: 0.9rem;
+            color: var(--text);
+        }
+
+        select, input {
+            padding: 0.75rem;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            font-size: 1rem;
+            background: var(--surface);
+        }
+
+        select:focus, input:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        #map {
+            height: 400px;
+            border-radius: var(--radius);
+            margin-bottom: 1.5rem;
+            box-shadow: var(--shadow);
+        }
+
+        .restaurant-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 1.5rem;
+        }
+
+        .restaurant-card {
+            background: var(--surface);
+            border-radius: var(--radius);
+            padding: 1.5rem;
+            box-shadow: var(--shadow);
+            transition: all 0.3s;
+            cursor: pointer;
+            border: 2px solid transparent;
+        }
+
+        .restaurant-card:hover {
+            transform: translateY(-4px);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .restaurant-card.favorite {
+            border-color: var(--primary);
+        }
+
+        .restaurant-card.closest {
+            border-color: var(--success);
+            background: linear-gradient(135deg, #f0fdf4 0%, var(--surface) 100%);
+        }
+
+        .restaurant-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: start;
+            margin-bottom: 1rem;
+        }
+
+        .restaurant-name {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: var(--text);
+            margin-bottom: 0.25rem;
+        }
+
+        .favorite-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 1.5rem;
+            transition: transform 0.2s;
+        }
+
+        .favorite-btn:hover {
+            transform: scale(1.2);
+        }
+
+        .favorite-btn:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+        }
+
+        .restaurant-info {
+            color: var(--text-light);
+            font-size: 0.9rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 500;
+            margin-top: 0.5rem;
+            margin-right: 0.5rem;
+        }
+
+        .badge-closest {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .badge-favorite {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+
+        .menu-section {
+            margin-top: 1rem;
+            padding-top: 1rem;
+            border-top: 1px solid var(--border);
+        }
+
+        .menu-day {
+            margin-bottom: 1rem;
+        }
+
+        .menu-day-title {
+            font-weight: 600;
+            color: var(--primary);
+            margin-bottom: 0.5rem;
+            font-size: 0.95rem;
+        }
+
+        .menu-item {
+            padding: 0.5rem;
+            background: var(--background);
+            border-radius: 6px;
+            margin-bottom: 0.5rem;
+            font-size: 0.9rem;
+        }
+
+        .menu-item-name {
+            font-weight: 500;
+            margin-bottom: 0.25rem;
+        }
+
+        .menu-item-diet {
+            color: var(--text-light);
+            font-size: 0.8rem;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: var(--surface);
+            border-radius: var(--radius);
+            padding: 2rem;
+            max-width: 500px;
+            width: 100%;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .modal-title {
+            font-size: 1.5rem;
+            font-weight: 600;
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: var(--text-light);
+        }
+
+        .profile-img {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            object-fit: cover;
+            margin: 1rem auto;
+            display: block;
+            border: 3px solid var(--primary);
+        }
+
+        .loading {
+            text-align: center;
+            padding: 3rem;
+            color: var(--text-light);
+        }
+
+        .error-message {
+            background: #fee;
+            color: var(--error);
+            padding: 0.75rem;
+            border-radius: var(--radius);
+            margin-bottom: 1rem;
+            font-size: 0.9rem;
+        }
+
+        .success-message {
+            background: #efe;
+            color: var(--success);
+            padding: 0.75rem;
+            border-radius: var(--radius);
+            margin-bottom: 1rem;
+            font-size: 0.9rem;
+        }
+
+        @media (max-width: 768px) {
+            .header-content {
+                flex-direction: column;
+            }
+
+            .restaurant-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .controls-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="header-content">
+            <h1>🍽️ Opiskelijaravintolat</h1>
+            <div class="user-section">
+                <div id="guestButtons">
+                    <button class="btn btn-secondary" id="loginBtn">Kirjaudu</button>
+                    <button class="btn btn-primary" id="registerBtn">Rekisteröidy</button>
+                </div>
+                <div id="userProfile" style="display: none;">
+                    <div class="user-info">
+                        <img id="headerAvatar" src="" alt="" class="avatar" style="display: none;">
+                        <span id="headerUsername"></span>
+                    </div>
+                    <button class="btn btn-secondary btn-small" id="profileBtn">Profiili</button>
+                    <button class="btn btn-secondary btn-small" id="logoutBtn">Kirjaudu ulos</button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+        <div class="controls">
+            <div class="controls-grid">
+                <div class="form-group">
+                    <label for="menuType">Näytä:</label>
+                    <select id="menuType">
+                        <option value="daily">Päivän ruokalista</option>
+                        <option value="weekly">Viikon ruokalista</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="cityFilter">Kaupunki:</label>
+                    <select id="cityFilter">
+                        <option value="">Kaikki</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="companyFilter">Palveluntarjoaja:</label>
+                    <select id="companyFilter">
+                        <option value="">Kaikki</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <div id="map"></div>
+
+        <div id="restaurantList" class="restaurant-grid">
+            <div class="loading">Ladataan ravintoloita...</div>
+        </div>
+    </main>
+
+    <!-- Login Modal -->
+    <div id="loginModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title">Kirjaudu sisään</h2>
+                <button class="close-btn" onclick="closeModal('loginModal')">&times;</button>
+            </div>
+            <div id="loginError" class="error-message" style="display: none;"></div>
+            <form id="loginForm">
+                <div class="form-group">
+                    <label for="loginUsername">Käyttäjätunnus:</label>
+                    <input type="text" id="loginUsername" required>
+                </div>
+                <div class="form-group">
+                    <label for="loginPassword">Salasana:</label>
+                    <input type="password" id="loginPassword" required>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 1rem;">Kirjaudu</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Register Modal -->
+    <div id="registerModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title">Rekisteröidy</h2>
+                <button class="close-btn" onclick="closeModal('registerModal')">&times;</button>
+            </div>
+            <div id="registerError" class="error-message" style="display: none;"></div>
+            <div id="registerSuccess" class="success-message" style="display: none;"></div>
+            <form id="registerForm">
+                <div class="form-group">
+                    <label for="regUsername">Käyttäjätunnus:</label>
+                    <input type="text" id="regUsername" required minlength="3">
+                </div>
+                <div class="form-group">
+                    <label for="regPassword">Salasana:</label>
+                    <input type="password" id="regPassword" required minlength="6">
+                </div>
+                <div class="form-group">
+                    <label for="regEmail">Sähköposti:</label>
+                    <input type="email" id="regEmail" required>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 1rem;">Rekisteröidy</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Profile Modal -->
+    <div id="profileModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title">Profiili</h2>
+                <button class="close-btn" onclick="closeModal('profileModal')">&times;</button>
+            </div>
+            <div id="profileError" class="error-message" style="display: none;"></div>
+            <div id="profileSuccess" class="success-message" style="display: none;"></div>
+            <img id="profileImage" src="" alt="Profile" class="profile-img">
+            <form id="profileForm">
+                <div class="form-group">
+                    <label for="profileUsername">Käyttäjätunnus:</label>
+                    <input type="text" id="profileUsername" disabled>
+                </div>
+                <div class="form-group">
+                    <label for="profileEmail">Sähköposti:</label>
+                    <input type="email" id="profileEmail">
+                </div>
+                <div class="form-group">
+                    <label for="profileImageUpload">Profiilikuva:</label>
+                    <input type="file" id="profileImageUpload" accept="image/*">
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 1rem;">Tallenna</button>
+            </form>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        const API_BASE = 'https://media1.edu.metropolia.fi/restaurant/api/v1';
+        let authToken = null;
+        let currentUser = null;
+        let userLocation = null;
+        let map = null;
+        let markers = [];
+
+        const state = {
+            restaurants: [],
+            filteredRestaurants: [],
+            favoriteRestaurantId: null,
+            currentMenuType: 'daily',
+            filters: { city: '', company: '' }
+        };
+
+        async function init() {
+            loadAuthFromStorage();
+            await loadRestaurants();
+            initMap();
+            getUserLocation();
+            setupEventListeners();
+            
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('sw.js').catch(() => {});
+            }
+        }
+
+        function loadAuthFromStorage() {
+            authToken = localStorage.getItem('authToken');
+            if (authToken) {
+                verifyToken();
+            }
+        }
+
+        async function verifyToken() {
+            try {
+                const response = await fetch(`${API_BASE}/users/token`, {
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`
+                    }
+                });
+                
+                if (response.ok) {
+                    currentUser = await response.json();
+                    state.favoriteRestaurantId = currentUser.favouriteRestaurant;
+                    updateUIForUser();
+                } else {
+                    logout();
+                }
+            } catch (error) {
+                console.error('Token verification failed:', error);
+                logout();
+            }
+        }
+
+        function updateUIForUser() {
+            document.getElementById('guestButtons').style.display = 'none';
+            document.getElementById('userProfile').style.display = 'flex';
+            document.getElementById('headerUsername').textContent = currentUser.username;
+            
+            if (currentUser.avatar) {
+                const avatarUrl = `${API_BASE.replace('/api/v1', '')}/uploads/${currentUser.avatar}`;
+                document.getElementById('headerAvatar').src = avatarUrl;
+                document.getElementById('headerAvatar').style.display = 'block';
+            }
+        }
+
+        function initMap() {
+            map = L.map('map').setView([60.1699, 24.9384], 11);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors'
+            }).addTo(map);
+        }
+
+        function getUserLocation() {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(pos => {
+                    userLocation = {
+                        lat: pos.coords.latitude,
+                        lng: pos.coords.longitude
+                    };
+                    updateRestaurantDistances();
+                    renderRestaurants();
+                    updateMap();
+                });
+            }
+        }
+
+        async function loadRestaurants() {
+            try {
+                const response = await fetch(`${API_BASE}/restaurants`);
+                state.restaurants = await response.json();
+                state.filteredRestaurants = state.restaurants;
+                
+                populateFilters();
+                await loadMenus();
+                renderRestaurants();
+                updateMap();
+            } catch (error) {
+                console.error('Error loading restaurants:', error);
+                document.getElementById('restaurantList').innerHTML = 
+                    '<div class="loading">Virhe ravintoloiden lataamisessa</div>';
+            }
+        }
+
+        function populateFilters() {
+            const cities = [...new Set(state.restaurants.map(r => r.city))].sort();
+            const companies = [...new Set(state.restaurants.map(r => r.company))].sort();
+
+            const citySelect = document.getElementById('cityFilter');
+            const companySelect = document.getElementById('companyFilter');
+
+            cities.forEach(city => {
+                const opt = document.createElement('option');
+                opt.value = city;
+                opt.textContent = city;
+                citySelect.appendChild(opt);
+            });
+
+            companies.forEach(company => {
+                const opt = document.createElement('option');
+                opt.value = company;
+                opt.textContent = company;
+                companySelect.appendChild(opt);
+            });
+        }
+
+        async function loadMenus() {
+            const menuType = state.currentMenuType;
+            
+            for (const restaurant of state.filteredRestaurants) {
+                try {
+                    const url = `${API_BASE}/restaurants/${menuType}/${restaurant._id}/fi`;
+                    const response = await fetch(url);
+                    
+                    if (response.ok) {
+                        const data = await response.json();
+                        restaurant.menu = data;
+                    } else {
+                        restaurant.menu = { courses: [] };
+                    }
+                } catch (error) {
+                    console.error(`Error loading menu for ${restaurant.name}:`, error);
+                    restaurant.menu = { courses: [] };
+                }
+            }
+        }
+
+        function updateRestaurantDistances() {
+            if (!userLocation) return;
+
+            state.filteredRestaurants.forEach(r => {
+                const distance = calculateDistance(
+                    userLocation.lat, userLocation.lng,
+                    r.location.coordinates[1], r.location.coordinates[0]
+                );
+                r.distance = distance;
+            });
+
+            state.filteredRestaurants.sort((a, b) => 
+                (a.distance || Infinity) - (b.distance || Infinity)
+            );
+        }
+
+        function calculateDistance(lat1, lon1, lat2, lon2) {
+            const R = 6371;
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon/2) * Math.sin(dLon/2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+            return R * c;
+        }
+
+        function renderRestaurants() {
+            const container = document.getElementById('restaurantList');
+            container.innerHTML = '';
+
+            if (state.filteredRestaurants.length === 0) {
+                container.innerHTML = '<div class="loading">Ei ravintoloita valituilla suodattimilla</div>';
+                return;
+            }
+
+            state.filteredRestaurants.forEach((restaurant, index) => {
+                const card = createRestaurantCard(restaurant, index === 0 && userLocation);
+                container.appendChild(card);
+            });
+        }
+
+        function createRestaurantCard(restaurant, isClosest) {
+            const card = document.createElement('div');
+            card.className = 'restaurant-card';
+            
+            const isFavorite = state.favoriteRestaurantId === restaurant._id;
+            if (isFavorite) card.classList.add('favorite');
+            if (isClosest) card.classList.add('closest');
+
+            const menuHTML = renderMenu(restaurant.menu);
+
+            card.innerHTML = `
+                <div class="restaurant-header">
+                    <div>
+                        <div class="restaurant-name">${restaurant.name}</div>
+                        <div class="restaurant-info">${restaurant.company}</div>
+                        <div class="restaurant-info">${restaurant.address}, ${restaurant.city}</div>
+                        ${restaurant.distance ? `<div class="restaurant-info">📍 ${restaurant.distance.toFixed(1)} km</div>` : ''}
+                    </div>
+                    <button class="favorite-btn" onclick="toggleFavorite('${restaurant._id}')" ${!currentUser ? 'disabled' : ''}>
+                        ${isFavorite ? '⭐' : '☆'}
+                    </button>
+                </div>
+                ${isClosest ? '<span class="badge badge-closest">Lähin ravintola</span>' : ''}
+                ${isFavorite ? '<span class="badge badge-favorite">Suosikki</span>' : ''}
+                <div class="menu-section">
+                    ${menuHTML}
+                </div>
+            `;
+
+            return card;
+        }
+
+        function renderMenu(menu) {
+            if (!menu || !menu.courses || menu.courses.length === 0) {
+                return '<p class="restaurant-info">Ei ruokalistaa saatavilla</p>';
+            }
+
+            if (state.currentMenuType === 'daily') {
+                return menu.courses.map(course => `
+                    <div class="menu-item">
+                        <div class="menu-item-name">${course.name}</div>
+                        ${course.diets ? `<div class="menu-item-diet">${course.diets}</div>` : ''}
+                        ${course.price ? `<div class="menu-item-diet">${course.price}</div>` : ''}
+                    </div>
+                `).join('');
+            } else {
+                const dayGroups = {};
+                menu.courses.forEach(course => {
+                    const date = new Date(course.date);
+                    const dayKey = date.toLocaleDateString('fi-FI', { weekday: 'long', day: 'numeric', month: 'numeric' });
+                    if (!dayGroups[dayKey]) dayGroups[dayKey] = [];
+                    dayGroups[dayKey].push(course);
+                });
+
+                return Object.entries(dayGroups).map(([day, courses]) => `
+                    <div class="menu-day">
+                        <div class="menu-day-title">${day}</div>
+                        ${courses.map(course => `
+                            <div class="menu-item">
+                                <div class="menu-item-name">${course.name}</div>
+                                ${course.diets ? `<div class="menu-item-diet">${course.diets}</div>` : ''}
+                                ${course.price ? `<div class="menu-item-diet">${course.price}</div>` : ''}
+                            </div>
+                        `).join('')}
+                    </div>
+                `).join('');
+            }
+        }
+
+        function updateMap() {
+            markers.forEach(m => map.removeLayer(m));
+            markers = [];
+
+            state.filteredRestaurants.forEach((restaurant, index) => {
+                const isClosest = index === 0 && userLocation;
+                const isFavorite = state.favoriteRestaurantId === restaurant._id;
+                
+                const icon = L.divIcon({
+                    className: 'custom-marker',
+                    html: `<div style="background: ${isClosest ? '#10b981' : isFavorite ? '#2563eb' : '#64748b'}; color: white; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; border: 2px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.3);">${index + 1}</div>`
+                });
+
+                const marker = L.marker(
+                    [restaurant.location.coordinates[1], restaurant.location.coordinates[0]],
+                    { icon }
+                ).addTo(map);
+
+                marker.bindPopup(`<b>${restaurant.name}</b><br>${restaurant.address}`);
+                markers.push(marker);
+            });
+
+            if (markers.length > 0) {
+                const group = L.featureGroup(markers);
+                map.fitBounds(group.getBounds().pad(0.1));
+            }
+        }
+
+        async function toggleFavorite(restaurantId) {
+            if (!currentUser) {
+                showError('loginError', 'Kirjaudu sisään käyttääksesi suosikkeja');
+                document.getElementById('loginModal').classList.add('active');
+                return;
+            }
+
+            const newFavorite = state.favoriteRestaurantId === restaurantId ? null : restaurantId;
+
+            try {
+                const response = await fetch(`${API_BASE}/users`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${authToken}`
+                    },
+                    body: JSON.stringify({
+                        favouriteRestaurant: newFavorite
+                    })
+                });
+
+                if (response.ok) {
+                    state.favoriteRestaurantId = newFavorite;
+                    currentUser.favouriteRestaurant = newFavorite;
+                    renderRestaurants();
+                    updateMap();
+                } else {
+                    throw new Error('Failed to update favorite');
+                }
+            } catch (error) {
+                console.error('Error updating favorite:', error);
+                alert('Virhe suosikin tallentamisessa');
+            }
+        }
+
+        function applyFilters() {
+            state.filteredRestaurants = state.restaurants.filter(r => {
+                const cityMatch = !state.filters.city || r.city === state.filters.city;
+                const companyMatch = !state.filters.company || r.company === state.filters.company;
+                return cityMatch && companyMatch;
+            });
+
+            updateRestaurantDistances();
+            loadMenus().then(() => {
+                renderRestaurants();
+                updateMap();
+            });
+        }
+
+        function showError(elementId, message) {
+            const errorEl = document.getElementById(elementId);
+            errorEl.textContent = message;
+            errorEl.style.display = 'block';
+            setTimeout(() => {
+                errorEl.style.display = 'none';
+            }, 5000);
+        }
+
+        function showSuccess(elementId, message) {
+            const successEl = document.getElementById(elementId);
+            successEl.textContent = message;
+            successEl.style.display = 'block';
+            setTimeout(() => {
+                successEl.style.display = 'none';
+            }, 5000);
+        }
+
+        function setupEventListeners() {
+            document.getElementById('loginBtn').addEventListener('click', () => {
+                document.getElementById('loginModal').classList.add('active');
+            });
+
+            document.getElementById('registerBtn').addEventListener('click', () => {
+                document.getElementById('registerModal').classList.add('active');
+            });
+
+            document.getElementById('profileBtn').addEventListener('click', () => {
+                document.getElementById('profileUsername').value = currentUser.username;
+                document.getElementById('profileEmail').value = currentUser.email || '';
+                
+                if (currentUser.avatar) {
+                    const avatarUrl = `${API_BASE.replace('/api/v1', '')}/uploads/${currentUser.avatar}`;
+                    document.getElementById('profileImage').src = avatarUrl;
+                } else {
+                    document.getElementById('profileImage').src = 'https://via.placeholder.com/100?text=Avatar';
+                }
+                
+                document.getElementById('profileModal').classList.add('active');
+            });
+
+            document.getElementById('logoutBtn').addEventListener('click', () => {
+                logout();
+            });
+
+            document.getElementById('loginForm').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const username = document.getElementById('loginUsername').value;
+                const password = document.getElementById('loginPassword').value;
+                
+                try {
+                    const response = await fetch(`${API_BASE}/auth/login`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ username, password })
+                    });
+
+                    const data = await response.json();
+
+                    if (response.ok && data.token) {
+                        authToken = data.token;
+                        currentUser = data.data;
+                        state.favoriteRestaurantId = currentUser.favouriteRestaurant;
+                        
+                        localStorage.setItem('authToken', authToken);
+                        
+                        updateUIForUser();
+                        closeModal('loginModal');
+                        renderRestaurants();
+                        updateMap();
+                    } else {
+                        showError('loginError', data.message || 'Kirjautuminen epäonnistui');
+                    }
+                } catch (error) {
+                    console.error('Login error:', error);
+                    showError('loginError', 'Virhe kirjautumisessa. Yritä uudelleen.');
+                }
+            });
+
+            document.getElementById('registerForm').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const username = document.getElementById('regUsername').value;
+                const password = document.getElementById('regPassword').value;
+                const email = document.getElementById('regEmail').value;
+                
+                try {
+                    const response = await fetch(`${API_BASE}/users`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ username, password, email })
+                    });
+
+                    const data = await response.json();
+
+                    if (response.ok) {
+                        showSuccess('registerSuccess', 'Rekisteröinti onnistui! Voit nyt kirjautua sisään.');
+                        document.getElementById('registerForm').reset();
+                        
+                        setTimeout(() => {
+                            closeModal('registerModal');
+                            document.getElementById('loginModal').classList.add('active');
+                        }, 2000);
+                    } else {
+                        showError('registerError', data.message || 'Rekisteröinti epäonnistui');
+                    }
+                } catch (error) {
+                    console.error('Registration error:', error);
+                    showError('registerError', 'Virhe rekisteröinnissä. Yritä uudelleen.');
+                }
+            });
+
+            document.getElementById('profileForm').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const email = document.getElementById('profileEmail').value;
+                
+                try {
+                    const response = await fetch(`${API_BASE}/users`, {
+                        method: 'PUT',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${authToken}`
+                        },
+                        body: JSON.stringify({ email })
+                    });
+
+                    if (response.ok) {
+                        const data = await response.json();
+                        currentUser.email = email;
+                        showSuccess('profileSuccess', 'Profiili päivitetty!');
+                    } else {
+                        throw new Error('Update failed');
+                    }
+                } catch (error) {
+                    console.error('Profile update error:', error);
+                    showError('profileError', 'Virhe profiilin päivittämisessä');
+                }
+            });
+
+            document.getElementById('profileImageUpload').addEventListener('change', async (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+
+                const formData = new FormData();
+                formData.append('avatar', file);
+
+                try {
+                    const response = await fetch(`${API_BASE}/users/avatar`, {
+                        method: 'POST',
+                        headers: {
+                            'Authorization': `Bearer ${authToken}`
+                        },
+                        body: formData
+                    });
+
+                    if (response.ok) {
+                        const data = await response.json();
+                        currentUser.avatar = data.data.avatar;
+                        
+                        const avatarUrl = `${API_BASE.replace('/api/v1', '')}/uploads/${data.data.avatar}`;
+                        document.getElementById('profileImage').src = avatarUrl;
+                        document.getElementById('headerAvatar').src = avatarUrl;
+                        document.getElementById('headerAvatar').style.display = 'block';
+                        
+                        showSuccess('profileSuccess', 'Profiilikuva päivitetty!');
+                    } else {
+                        throw new Error('Upload failed');
+                    }
+                } catch (error) {
+                    console.error('Avatar upload error:', error);
+                    showError('profileError', 'Virhe kuvan latauksessa');
+                }
+            });
+
+            document.getElementById('menuType').addEventListener('change', async (e) => {
+                state.currentMenuType = e.target.value;
+                await loadMenus();
+                renderRestaurants();
+            });
+
+            document.getElementById('cityFilter').addEventListener('change', (e) => {
+                state.filters.city = e.target.value;
+                applyFilters();
+            });
+
+            document.getElementById('companyFilter').addEventListener('change', (e) => {
+                state.filters.company = e.target.value;
+                applyFilters();
+            });
+        }
+
+        function logout() {
+            authToken = null;
+            currentUser = null;
+            state.favoriteRestaurantId = null;
+            localStorage.removeItem('authToken');
+            
+            document.getElementById('guestButtons').style.display = 'flex';
+            document.getElementById('userProfile').style.display = 'none';
+            
+            renderRestaurants();
+            updateMap();
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.remove('active');
+        }
+
+        window.closeModal = closeModal;
+        window.toggleFavorite = toggleFavorite;
+
+        init();
+    </script>
+</body>
+</html>
